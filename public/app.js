@@ -45,8 +45,10 @@ function orderEditor(items, disabled, onChange) {
       <li>
         <span class="pos">${i + 1}</span>
         <span class="name">${esc(it.name)}</span>
-        <button data-i="${i}" data-dir="-1" ${disabled || i === 0 ? "disabled" : ""} aria-label="Move up">▲</button>
-        <button data-i="${i}" data-dir="1" ${disabled || i === items.length - 1 ? "disabled" : ""} aria-label="Move down">▼</button>
+        <span class="move">
+          <button data-i="${i}" data-dir="-1" ${disabled || i === 0 ? "disabled" : ""} aria-label="Move ${esc(it.name)} up">▲</button>
+          <button data-i="${i}" data-dir="1" ${disabled || i === items.length - 1 ? "disabled" : ""} aria-label="Move ${esc(it.name)} down">▼</button>
+        </span>
       </li>`).join("");
   };
   list.addEventListener("click", (e) => {
@@ -76,7 +78,7 @@ function viewLogin(mode = "login") {
       <form id="auth">
         <label>Username <input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]+"></label>
         <label>Password <input name="password" type="password" required minlength="${isRegister ? 8 : 1}"></label>
-        <button type="submit">${isRegister ? "Create account" : "Sign in"}</button>
+        <button type="submit" class="wide">${isRegister ? "Create account" : "Sign in"}</button>
       </form>
       <p class="error" id="error" hidden></p>
       <p><a href="#/${isRegister ? "login" : "register"}">${isRegister ? "Already have an account? Sign in" : "New here? Create an account"}</a></p>
@@ -105,17 +107,17 @@ async function viewWeekends() {
     else if (r.open) status = `<span class="tag open">Open</span>`;
     else status = `<span class="tag locked">Locked</span>`;
     return `
-      <tr>
-        <td>${r.round}</td>
-        <td><a href="#/weekend/${r.round}">${esc(r.name)}</a></td>
-        <td>${fmtDate(r.lockAt)}</td>
-        <td>${status}</td>
+      <tr class="weekend-row">
+        <td class="rd">${r.round}</td>
+        <td class="grand-prix"><a href="#/weekend/${r.round}">${esc(r.name)}</a></td>
+        <td class="lock">Picks lock ${fmtDate(r.lockAt)}</td>
+        <td class="status">${status}</td>
       </tr>`;
   }).join("");
   app.innerHTML = `
     <h1>${season.year} weekends</h1>
-    <p class="muted">Picks lock when qualifying starts. Rounds that never get a result (cancelled) score nothing.</p>
-    <table>
+    <p class="muted">Picks lock when qualifying starts. Cancelled rounds score nothing.</p>
+    <table class="responsive">
       <thead><tr><th>Rd</th><th>Grand Prix</th><th>Picks lock</th><th>Status</th></tr></thead>
       <tbody>${rows}</tbody>
     </table>`;
@@ -149,7 +151,7 @@ async function viewWeekend(round) {
       <section class="card"><h2>Qualifying</h2>${scoreRow("qualifying")}<div id="quali"></div></section>
       <section class="card"><h2>Race</h2>${scoreRow("race")}<div id="race"></div></section>
     </div>
-    ${w.open ? `<button id="save">Save picks</button> <span id="saved" class="muted"></span>` : ""}
+    ${w.open ? `<div class="sticky-save"><button id="save" class="wide">Save picks</button> <p id="saved" class="muted" aria-live="polite"></p></div>` : ""}
     <section class="card"><h2>Official results</h2>
       <div class="columns">
         <div><h3>Qualifying</h3>${resultList(w.results.qualifying)}</div>
@@ -192,7 +194,7 @@ async function viewSeason() {
       <section class="card"><h2>Drivers' championship</h2><div id="drivers"></div></section>
       <section class="card"><h2>Constructors' championship</h2><div id="cons"></div></section>
     </div>
-    ${s.open ? `<button id="save">Save season picks</button> <span id="saved" class="muted"></span>` : ""}`;
+    ${s.open ? `<div class="sticky-save"><button id="save" class="wide">Save season picks</button> <p id="saved" class="muted" aria-live="polite"></p></div>` : ""}`;
 
   document.getElementById("drivers").replaceWith(orderEditor(orderFromIds(driverIds, driverLookup), !s.open, (ids) => { driverIds = ids; }));
   document.getElementById("cons").replaceWith(orderEditor(orderFromIds(consIds, consLookup), !s.open, (ids) => { consIds = ids; }));
@@ -212,12 +214,15 @@ async function viewSeason() {
 
 function leaderboardTable(rows) {
   if (!rows.length) return `<p class="muted">Nobody here yet.</p>`;
-  return `<table>
+  return `<table class="responsive leaderboard">
     <thead><tr><th>#</th><th>Player</th><th>Weekends</th><th>Season</th><th>Total</th></tr></thead>
     <tbody>${rows.map((r, i) => `
       <tr class="${me.user && r.username.toLowerCase() === me.user.username.toLowerCase() ? "me" : ""}">
-        <td>${i + 1}</td><td>${esc(r.username)}</td>
-        <td>${Math.round(r.weekend)}</td><td>${Math.round(r.season)}</td><td><strong>${Math.round(r.total)}</strong></td>
+        <td class="rd">${i + 1}</td>
+        <td class="grand-prix">${esc(r.username)}</td>
+        <td class="num"><span class="label">Weekends</span> ${Math.round(r.weekend)}</td>
+        <td class="num"><span class="label">Season</span> ${Math.round(r.season)}</td>
+        <td class="num total"><strong>${Math.round(r.total)}</strong></td>
       </tr>`).join("")}</tbody>
   </table>`;
 }
@@ -281,6 +286,9 @@ async function render() {
   if (!me) await loadMe();
   const hash = location.hash.replace(/^#\/?/, "") || "weekends";
   const [page, arg] = hash.split("/");
+  // Highlight the matching bottom tab (weekend/login/league pages map to their section).
+  const section = { weekend: "weekends", league: "leagues", login: "", register: "" }[page] || page;
+  document.querySelectorAll("nav.tabs a").forEach((a) => a.classList.toggle("active", a.dataset.tab === section));
   const guard = ["weekend", "season", "leagues", "league"].includes(page) && !me.user;
   try {
     if (guard) return viewLogin();
