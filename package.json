@@ -1,0 +1,14 @@
+{
+  "name": "f1-predictor",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Fantasy F1 prediction game: weekend and season picks, leagues and global rankings",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test scoring.test.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}
