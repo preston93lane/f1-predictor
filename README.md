@@ -2,26 +2,18 @@
 
 Predict the grid, the race and the final championships. Score on how close you get.
 
-## Run it
+Live site (GitHub Pages): https://preston93lane.github.io/f1-predictor/
+Backend: Supabase project `jspnmcweqzzeliqiznxb`.
 
-Requires Node 22.13 or newer (uses the built-in `node:sqlite`, no installs).
+## How it fits together
 
-```powershell
-cd C:\Users\prest\omni-test\f1-predictor
-npm test          # scoring unit tests
-npm start         # http://localhost:3000
-```
-
-Environment variables:
-
-| Variable | Default | Purpose |
+| Part | Where | What it does |
 |---|---|---|
-| `PORT` | `3000` | HTTP port |
-| `F1_SEASON` | current UTC year | Season to play (the 2026 season has already finished, so use 2027 once it is scheduled) |
-| `F1_DB` | `data/f1.db` | SQLite file |
-| `F1_NOW` | real time | Override the clock for testing lock times |
-
-Live data comes from Jolpica-F1 (the maintained Ergast mirror). The server syncs on startup and every 30 minutes.
+| Front end | `docs/` on GitHub Pages | Phone-first single page app. Talks to Supabase directly. |
+| Database and auth | Supabase Postgres + Auth | Tables, row level security, pick validation, leaderboards (`supabase/migrations/`). |
+| Sync and scoring | Supabase edge function `f1-sync` (`supabase/functions/f1-sync/`) | Pulls schedule, entries and results from Jolpica-F1, then scores everyone. |
+| Sync schedule | pg_cron, every 30 minutes (`supabase/cron.sql`) | Keeps results current during race weekends. |
+| Weekly keepalive | GitHub Actions (`.github/workflows/keepalive.yml`) | Reads from the database every Monday so the free project does not pause. |
 
 ## Rules
 
@@ -41,23 +33,45 @@ Live data comes from Jolpica-F1 (the maintained Ergast mirror). The server syncs
 - A cancelled round has no result, so it scores nothing and nobody loses points.
 - A driver in your pick who never appears in the official result is ranked one place below the last finisher.
 - A driver who is in the result but not in your pick is ignored, so substitutes never cost you points.
-- Season picks rank drivers and constructors by the final standings, so a driver who scored no points counts as unranked.
 
 **Leagues and global rankings.** Create a league and share its six-character invite code. Global rankings include everyone.
 
+## One-time setup
+
+1. **Turn off email confirmation.** Players sign up with a username, which is stored as a placeholder email that is never sent to. In the Supabase dashboard go to *Authentication → Sign In / Providers → Email* and switch off **Confirm email**.
+2. **Deploy the database.** The migration is already applied to the project. To rebuild elsewhere, run `supabase/migrations/0001_f1_schema.sql`.
+3. **Deploy the sync function.** `supabase functions deploy f1-sync` (or the dashboard). Its `verify_jwt` setting stays on.
+4. **Schedule sync.** Run `supabase/cron.sql` once in the SQL editor.
+5. **Turn on GitHub Pages.** Settings → Pages → deploy from branch `main`, folder `/docs`.
+
+Set the active season in the database when the new calendar is published:
+
+```sql
+update f1_config set active_year = 2027 where id = 1;
+```
+
+## Local tests
+
+```powershell
+npm test   # scoring unit tests
+```
+
 ## Layout
 
-| File | What it does |
+| Path | What it does |
 |---|---|
-| `scoring.js` | All scoring rules (`RULES` at the top) |
+| `docs/` | Front end (HTML, CSS, `app.js`, `config.js`, home-screen manifest and icons) |
+| `supabase/migrations/0001_f1_schema.sql` | Tables, helper functions, pick validation triggers, RPCs, RLS |
+| `supabase/functions/f1-sync/index.ts` | Sync and scoring job |
+| `supabase/functions/f1-sync/scoring.js` | All scoring rules (`RULES` at the top) |
+| `supabase/functions/f1-sync/f1data.js` | Jolpica-F1 client |
+| `supabase/cron.sql` | The 30-minute sync schedule |
+| `.github/workflows/keepalive.yml` | Weekly database keepalive |
 | `scoring.test.js` | Unit tests for the scoring rules |
-| `f1data.js` | Jolpica client: schedule, entries, results, standings |
-| `db.js` | SQLite schema |
-| `server.js` | HTTP API, sign-in, leagues, leaderboards, data sync |
-| `public/` | Single-page front end (plain JS, no build step) |
 
 ## Known limitations
 
 - **Season pick list.** The season list comes from the season's entry list. A driver who joins mid-season and is not on that list cannot be picked, and their championship position still shifts the ranks of everyone else's picks.
 - **Sprint weekends.** Sprints are ignored. Only qualifying and the race score.
-- **No email or password reset.** Accounts are username and password only.
+- **Rate limits.** Jolpica rate-limits bursts, so the sync fetches at most six rounds per run. A full backfill takes a few cycles.
+- **Keepalive and GitHub.** GitHub pauses scheduled workflows in public repos after 60 days without repository activity. If the keepalive stops, push any commit or re-enable the workflow from the Actions tab.

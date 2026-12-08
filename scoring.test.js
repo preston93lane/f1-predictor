@@ -1,13 +1,13 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const {
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
   positionPoints,
   scoreSession,
   scoreStandings,
   scoreWeekend,
   scoreSeason,
   validateOrder,
-} = require("./scoring");
+} from "./supabase/functions/f1-sync/scoring.js";
 
 const GRID = ["VER", "NOR", "LEC", "HAM", "RUS", "PIA", "SAI", "ALO", "ALB", "STR",
   "GAS", "OCO", "TSU", "HUL", "BOT", "ZHO", "MAG", "RIC", "SAR", "LAW"];

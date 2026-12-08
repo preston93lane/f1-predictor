@@ -147,7 +147,7 @@ function scoreSeason(picks, results) {
   return out;
 }
 
-module.exports = {
+export {
   RULES,
   positionPoints,
   validateOrder,

@@ -15,7 +15,7 @@ async function getJson(path) {
     if (res.ok) return res.json();
     const retryable = res.status === 429 || res.status >= 500;
     if (!retryable || attempt >= 4) throw new Error(`Jolpica ${path} responded ${res.status}`);
-    await sleep(1000 * 2 ** attempt);
+    await sleep(2000 * 2 ** attempt);
   }
 }
 
@@ -83,4 +83,4 @@ async function getStandings(year) {
   };
 }
 
-module.exports = { getSchedule, getEntries, getRoundResults, getStandings };
+export { getSchedule, getEntries, getRoundResults, getStandings };
